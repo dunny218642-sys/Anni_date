@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Our Galaxy | Thal Thal</title>
+    <style>
+        :root {
+            --bg-color: #03030c;
+            --accent-pink: #ff6584;
+            --accent-glow: rgba(255, 101, 132, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        /* Ambient subtle Vignette overlay for depth */
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 40%, rgba(3, 3, 12, 0.7) 100%);
+        }
+
+        /* Elegant Entry Screen to bypass browser autoplay restrictions */
+        .gatekeeper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.2s cubic-bezier(0.25, 1, 0.5, 1), visibility 1.2s;
+        }
+
+        .gatekeeper.fade-out {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .enter-btn {
+            background: transparent;
+            border: 1px solid var(--accent-pink);
+            color: #ffffff;
+            padding: 14px 32px;
+            font-size: 0.95rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 4px;
+            outline: none;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        .enter-btn:hover {
+            background: var(--accent-pink);
+            box-shadow: 0 0 25px rgba(255, 101, 132, 0.8);
+            transform: scale(1.03);
+        }
+
+        /* Subtle modern watermarking footer */
+        .footer-note {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Autoplay Bypass Landing Screen -->
+    <div class="gatekeeper" id="gatekeeper">
+        <button class="enter-btn" id="enterBtn">Enter Our Universe</button>
+    </div>
+
+    <!-- Main Space Interface -->
+    <div class="vignette"></div>
+    <div class="footer-note">Designed For My Galaxy</div>
+    <canvas id="spaceCanvas"></canvas>
+
+    <!-- Romantic Soundtrack background (Swap out the link below with your hosted mp3 link if desired) -->
+    <audio id="cosmicAudio" loop>
+        <source src="https://youtu.be/graP6I2iD-c">
+    </audio>
+
+<script>
+const canvas = document.getElementById("spaceCanvas");
+const ctx = canvas.getContext("2d");
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+
+// Configurable Text Messages
+const MESSAGES = [
+    "Love u Thal Thal",
+    "My Galaxy Love",
+    "Always You",
+    "You are my universe",
+    "Infinitely yours"
+];
+
+// Emojis array for the floating text variations and particle bursts
+const EMOJIS = ["🌸", "💖", "🌹", "🌷", "✨", "🌼"];
+
+let backgroundStars = [];
+let cosmicParticles = [];
+let floatingTexts = [];
+let textSpawnTimer = 0;
+
+// Track interactivity coordinates
+const pointer = { x: null, y: null, active: false };
+
+/* ====================================================
+   STRUCTURING THE ARCHITECTURE (CLASSES)
+==================================================== */
+
+// Static Background Twinkle Stars
+class BackgroundStar {
+    constructor() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.size = Math.random() * 1.2 + 0.3;
+        this.maxAlpha = Math.random() * 0.6 + 0.4;
+        this.alpha = Math.random() * this.maxAlpha;
+        this.speed = 0.01 + Math.random() * 0.02;
+        this.direction = Math.random() > 0.5 ? 1 : -1;
+    }
+
+    update() {
+        this.alpha += this.speed * this.direction;
+        if (this.alpha >= this.maxAlpha || this.alpha <= 0.1) {
+            this.direction *= -1;
+        }
+    }
+
+    draw() {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, Math.min(this.alpha, 1));
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+// Interactive Cosmic Trail Elements / Heart & Flower Burst Particles
+class CosmicParticle {
+    constructor(x, y, isSpecial = false) {
+        this.x = x;
+        this.y = y;
+        this.isSpecial = isSpecial;
+        this.specialType = Math.random() > 0.5 ? 'heart' : 'flower'; // Randomly chooses between heart or flower shapes
+        this.flowerEmoji = ["🌸", "🌹", "🌷", "🌼"][Math.floor(Math.random() * 4)];
+        
+        this.size = isSpecial ? Math.random() * 10 + 8 : Math.random() * 2 + 1;
+        
+        // Explosion vector or drifting vector
+        this.vx = isSpecial ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.6;
+        this.vy = isSpecial ? (Math.random() - 0.5) * 5 - 12 : -(Math.random() * 0.8 + 0.3);
+        
+        this.maxLife = isSpecial ? 50 + Math.random() * 30 : 150 + Math.random() * 100;
+        this.life = this.maxLife;
+        
+        // Color profiles 
+        this.color = `hsl(${340 + Math.random() * 20}, 100%, ${65 + Math.random() * 15}%)`;
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.isSpecial) {
+            this.vy += 0.15; // Soft natural gravity fall for flower burst particles
+            this.vx *= 0.97;
+        }
+        this.life--;
+    }
+
+    draw() {
+        let alpha = this.life / this.maxLife;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        
+        if (this.isSpecial) {
+            if (this.specialType === 'flower') {
+                // High performance drawing of dynamic flower emojis directly to coordinate nodes
+                ctx.font = `${this.size * 1.5}px Arial`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(this.flowerEmoji, this.x, this.y);
+            } else {
+                // High-performance canvas mathematical shape rendering for standard hearts
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                let d = this.size;
+                let x = this.x - d/2;
+                let y = this.y - d/2;
+                ctx.moveTo(x, y + d / 4);
+                ctx.quadraticCurveTo(x, y, x + d / 2, y);
+                ctx.quadraticCurveTo(x + d, y, x + d, y + d / 3);
+                ctx.quadraticCurveTo(x + d, y + (d * 2) / 3, x + d / 2, y + d);
+                ctx.quadraticCurveTo(x, y + (d * 2) / 3, x, y + d / 4);
+                ctx.closePath();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+            }
+        } else {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+// Elegant Canvas-rendered Text Engine
+class FloatingText {
+    constructor() {
+        this.text = MESSAGES[Math.floor(Math.random() * MESSAGES.length)];
+        this.leftEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+        this.rightEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+        
+        // Ensure text spawns comfortably clear of screen side bounds
+        this.x = Math.random() * (width - 320) + 40;
+        this.y = height + 50;
+        this.targetY = -100;
+        
+        // Custom fluid speed curves 
+        this.speedY = Math.random() * 0.5 + 0.6;
+        this.oscillationSpeed = 0.01 + Math.random() * 0.01;
+        this.angle = Math.random() * Math.PI;
+        this.oscillationRange = Math.random() * 20 + 10;
+        this.startX = this.x;
+        
+        // Fluid typography approximations natively on canvas
+        this.fontSize = Math.floor(Math.min(width * 0.05, 24)); 
+        if (this.fontSize < 17) this.fontSize = 17;
+    }
+
+    update() {
+        this.y -= this.speedY;
+        this.angle += this.oscillationSpeed;
+        this.x = this.startX + Math.sin(this.angle) * this.oscillationRange;
+    }
+
+    draw() {
+        let alpha = 1;
+        if (this.y < 150) alpha = this.y / 150;
+        if (this.y > height - 100) alpha = (height - this.y) / 100;
+        alpha = Math.max(0, Math.min(alpha, 1));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `bold ${this.fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        
+        // High-end atmospheric neon text shadows
+        ctx.shadowColor = "rgba(255, 101, 132, 0.8)";
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        
+        // Dynamic combined output mapping emojis + customized text lines
+        ctx.fillText(`${this.leftEmoji} ${this.text} ${this.rightEmoji}`, this.x, this.y);
+        ctx.restore();
+    }
+}
+
+/* ====================================================
+   ENGINE CONTROLLER FUNCTIONS
+==================================================== */
+
+function systemInit() {
+    backgroundStars = [];
+    cosmicParticles = [];
+    floatingTexts = [];
+    
+    let starDensity = Math.floor((width * height) / 8000);
+    for (let i = 0; i < Math.min(starDensity, 160); i++) {
+        backgroundStars.push(new BackgroundStar());
+    }
+    
+    for (let i = 0; i < 60; i++) {
+        let p = new CosmicParticle(Math.random() * width, Math.random() * height);
+        p.life = Math.random() * p.maxLife;
+        cosmicParticles.push(p);
+    }
+}
+
+function loop() {
+    ctx.fillStyle = "rgba(3, 3, 12, 0.18)";
+    ctx.fillRect(0, 0, width, height);
+
+    // Render static backgrounds stars
+    backgroundStars.forEach(star => {
+        star.update();
+        star.draw();
+    });
+
+    // Handle standard ambient space dust trail pipeline
+    if (Math.random() > 0.4) {
+        cosmicParticles.push(new CosmicParticle(Math.random() * width, height + 10));
+    }
+
+    // Interactivity stream response handlers
+    if (pointer.active && pointer.x !== null) {
+        for (let i = 0; i < 2; i++) {
+            cosmicParticles.push(new CosmicParticle(pointer.x, pointer.y, Math.random() > 0.6));
+        }
+    }
+
+    // Process particle lifecycle iterations
+    for (let i = cosmicParticles.length - 1; i >= 0; i--) {
+        cosmicParticles[i].update();
+        cosmicParticles[i].draw();
+        if (cosmicParticles[i].life <= 0) {
+            cosmicParticles.splice(i, 1);
+        }
+    }
+
+    // Process text generators loops
+    textSpawnTimer++;
+    if (textSpawnTimer >= 130) {  
+        floatingTexts.push(new FloatingText());
+        textSpawnTimer = 0;
+    }
+
+    // Process interactive text blocks
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].update();
+        floatingTexts[i].draw();
+        if (floatingTexts[i].y < floatingTexts[i].targetY) {
+            floatingTexts.splice(i, 1);
+        }
+    }
+
+    requestAnimationFrame(loop);
+}
+
+/* ====================================================
+   EVENT BOUND INTERFACES & LISTENERS
+==================================================== */
+
+window.addEventListener("resize", () => {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    systemInit();
+});
+
+const recordPointer = (e) => {
+    pointer.x = e.touches ? e.touches[0].clientX : e.clientX;
+    pointer.y = e.touches ? e.touches[0].clientY : e.clientY;
+};
+
+window.addEventListener("mousedown", (e) => { pointer.active = true; recordPointer(e); generateBurst(); });
+window.addEventListener("mousemove", (e) => { recordPointer(e); });
+window.addEventListener("mouseup", () => { pointer.active = false; });
+
+window.addEventListener("touchstart", (e) => { pointer.active = true; recordPointer(e); generateBurst(); }, {passive: true});
+window.addEventListener("touchmove", (e) => { recordPointer(e); }, {passive: true});
+window.addEventListener("touchend", () => { pointer.active = false; });
+
+function generateBurst() {
+    if(pointer.x === null) return;
+    // Spawns flower and heart structural blast units directly over client pointers
+    for(let i = 0; i < 16; i++) {
+        cosmicParticles.push(new CosmicParticle(pointer.x, pointer.y, true));
+    }
+}
+
+// Gateway entry bypass activation trigger handlers
+document.getElementById("enterBtn").addEventListener("click", () => {
+    const audio = document.getElementById("cosmicAudio");
+    audio.play().catch(err => console.log("Audio stream context unblocked successfully."));
+    
+    document.getElementById("gatekeeper").classList.add("fade-out");
+    
+    // Trigger immediate action items right away
+    floatingTexts.push(new FloatingText());
+    
+    systemInit();
+    loop();
+});
+</script>
+</body>
+</html>
